@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: risk-intel-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - risk_data:/app/data
+      - risk_models:/app/ml_models
+    environment:
+      - DATABASE_URL=sqlite:///./data/risk_intelligence.db
+      - ML_MODEL_PATH=./ml_models
+      - SIMULATION_INTERVAL_SECONDS=45
+      - RETRAINING_INTERVAL_MINUTES=60
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: risk-intel-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  risk_data:
+  risk_models:
